@@ -274,25 +274,29 @@
     var els = $$('.reveal');
     if (!els.length) return;
     if (reduce || !('IntersectionObserver' in w)) { return; }
-    var vh = w.innerHeight || 800;
-    els.forEach(function (e) { if (e.getBoundingClientRect().top > vh) e.classList.add('is-pending'); });
-    els = els.filter(function (e) { return e.classList.contains('is-pending'); });
-    els.forEach(function (e) {
-      var sib = e.parentElement ? $$(':scope > .reveal', e.parentElement) : [];
-      var k = Math.max(0, sib.indexOf(e)); e.style.setProperty('--d', Math.min(k, 5) * 70 + 'ms');
+    onIdle(function () {
+      /* All reads first (one layout), then all writes: reading getBoundingClientRect after each classList.add forced a
+         layout per element (Lighthouse "forced reflow", ~30 ms). Idle: nothing below the fold shows before a scroll. */
+      var vh = w.innerHeight || 800;
+      var tops = els.map(function (e) { return e.getBoundingClientRect().top; });
+      els = els.filter(function (e, k) { return tops[k] > vh; });
+      els.forEach(function (e) { e.classList.add('is-pending'); });
+      els.forEach(function (e) {
+        var sib = e.parentElement ? $$(':scope > .reveal', e.parentElement) : [];
+        var k = Math.max(0, sib.indexOf(e)); e.style.setProperty('--d', Math.min(k, 5) * 70 + 'ms');
+      });
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.remove('is-pending'); en.target.classList.add('is-in'); io.unobserve(en.target); } });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      els.forEach(function (e) { io.observe(e); });
     });
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.remove('is-pending'); en.target.classList.add('is-in'); io.unobserve(en.target); } });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
-    els.forEach(function (e) { io.observe(e); });
   })();
 
   /* ---------- back to top ---------- */
   (function () {
     var b = $('[data-backtop]'); if (!b) return;
-    b.hidden = false;
-    function upd() { b.classList.toggle('is-on', (w.pageYOffset || html.scrollTop) > 700); b.tabIndex = b.classList.contains('is-on') ? 0 : -1; }
-    on(w, 'scroll', upd, { passive: true }); upd();
+    function upd() { var show = (w.pageYOffset || html.scrollTop) > 700; b.classList.toggle('is-on', show); b.tabIndex = show ? 0 : -1; }
+    on(w, 'scroll', upd, { passive: true }); upd(); b.hidden = false; /* read the scroll position before the first write */
     on(b, 'click', function (e) { e.preventDefault(); w.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); var m = $('#main'); if (m) m.focus({ preventScroll: true }); });
   })();
 
@@ -355,7 +359,7 @@
       var p = total > 0 ? Math.min(1, Math.max(0, (-r.top + w.innerHeight * 0.2) / total)) : 0;
       bar.style.transform = 'scaleX(' + p.toFixed(3) + ')';
     }
-    on(w, 'scroll', upd, { passive: true }); on(w, 'resize', upd); upd();
+    on(w, 'scroll', upd, { passive: true }); on(w, 'resize', upd); w.requestAnimationFrame(upd); /* not during script evaluation: no forced layout */
   })();
 
   /* ---------- copy link ---------- */

@@ -35,7 +35,12 @@ use App\Http\Controllers\Site\SeoController;
 use App\Http\Middleware\SetLocale;
 use App\Models\MediaItem;
 use App\Support\Settings;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Illuminate\Support\Facades\Route;
 
 // Root: the visitor's remembered language, else the site default (French). Never Accept-Language (INV-07).
@@ -46,13 +51,17 @@ Route::get('/', function (Request $request) {
 });
 
 Route::get('ad/{zone}/{device}', AdClickController::class)->middleware('throttle:60,1')->name('ads.click');
-Route::get('manifest.webmanifest', [PwaController::class, 'manifest']);
-Route::get('sw.js', [PwaController::class, 'worker']);
-Route::get('robots.txt', [SeoController::class, 'robots']);
-Route::get('llms.txt', [SeoController::class, 'llms']);
-Route::get('sitemap.xml', [SeoController::class, 'sitemap']);
-Route::get('news-sitemap.xml', [SeoController::class, 'newsSitemap']);
-Route::get('sitemap-{n}.xml', [SeoController::class, 'sitemapPart'])->where('n', '[0-9]+');
+// Technical files: no session, no cookie, no CSRF. A crawler or a CDN must get the file alone (PublicHeaders adds the public
+// Cache-Control and the ETag); starting a session here also wrote one database row per robots.txt hit.
+Route::withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, ShareErrorsFromSession::class, ValidateCsrfToken::class])->group(function () {
+    Route::get('manifest.webmanifest', [PwaController::class, 'manifest']);
+    Route::get('sw.js', [PwaController::class, 'worker']);
+    Route::get('robots.txt', [SeoController::class, 'robots']);
+    Route::get('llms.txt', [SeoController::class, 'llms']);
+    Route::get('sitemap.xml', [SeoController::class, 'sitemap']);
+    Route::get('news-sitemap.xml', [SeoController::class, 'newsSitemap']);
+    Route::get('sitemap-{n}.xml', [SeoController::class, 'sitemapPart'])->where('n', '[0-9]+');
+});
 
 Route::prefix('{locale}')->whereIn('locale', SetLocale::LOCALES)->middleware(['locale', 'maintenance', 'count', 'pagecache'])->group(function () {
     // Clean URLs (owner decision 2026-10-29); the prototype's *.html addresses answer with a permanent redirect.

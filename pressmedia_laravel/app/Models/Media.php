@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ImageVariants;
 use App\Support\MediaStore;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,23 +20,12 @@ class Media extends Model
     }
 
     /**
-     * srcset when the smaller widths exist next to the file (imported covers come as -420/-860/-1280.webp,
-     * like the prototype's assets/img/posts); null otherwise.
+     * srcset built from the variants stored next to the file (App\Support\ImageVariants): imported covers (-420/-860/
+     * -1280) and uploads alike; null when the image has no smaller sibling. Descriptors are the files' real widths.
      */
     public function srcset(): ?string
     {
-        if (! preg_match('/-1280\.webp$/', $this->path)) {
-            return null;
-        }
-        $parts = [];
-        foreach ([420, 860, 1280] as $w) {
-            $p = preg_replace('/-1280\.webp$/', "-$w.webp", $this->path);
-            if (Storage::disk(MediaStore::DISK)->exists($p)) {
-                $parts[] = MediaStore::url($p)." {$w}w";
-            }
-        }
-
-        return $parts ? implode(', ', $parts) : null;
+        return ImageVariants::srcset($this->path);
     }
 
     /**

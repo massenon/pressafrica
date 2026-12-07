@@ -32,7 +32,7 @@
 @endforeach
 @endpush
 @if ($post->cover?->srcset())
-@push('preload')<link rel="preload" as="image" imagesrcset="{{ $post->cover->srcset() }}" imagesizes="(min-width:1024px) 860px, 100vw" fetchpriority="high">@endpush
+@push('preload')<link rel="preload" as="image" imagesrcset="{{ $post->cover->srcset() }}" imagesizes="{{ \App\Support\ImageSizes::ARTICLE_HERO }}" fetchpriority="high">@endpush
 @endif
 @push('jsonld')
 <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => collect($crumbs)->map(fn ($c, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $c[0], 'item' => $c[1]])->all()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
@@ -52,7 +52,7 @@
 {{-- Only between two real versions: not to or from an English title over a French body. --}}
 @if (($o = $post->translations->firstWhere('locale', $other)) && ! $o->body_locale && ! $t->body_locale)<p class="alt-version"><a href="{{ $alternates[$other] }}" hreflang="{{ $other }}" lang="{{ $other }}">{{ __('site.read_in_other') }}</a></p>@endif
 </header>
-<figure class="article-hero">@include('site.partials.img', ['media' => $post->cover, 'alt' => $alt, 'title' => $t->title, 'class' => 'article-hero-img', 'sizes' => '(min-width:1024px) 860px, 100vw', 'eager' => true])</figure>
+<figure class="article-hero">@include('site.partials.img', ['media' => $post->cover, 'alt' => $alt, 'title' => $t->title, 'class' => 'article-hero-img', 'sizes' => \App\Support\ImageSizes::ARTICLE_HERO, 'eager' => true])</figure>
 <div class="article-body"><div class="l-shared-sec-outer show-mobile"><div class="l-shared-sec" role="group" aria-label="{{ __('site.share_label') }}"><div class="l-shared-header meta-text"><svg class="i i-md" aria-hidden="true" focusable="false"><use href="#i-share"/></svg><span class="share-label">{{ __('site.share') }}</span></div><div class="l-shared-items">@include('site.partials.share', ['url' => $url, 'title' => $t->title, 'labels' => false])</div></div></div>
 @if ($t->body_locale && $t->body_locale !== $lang)<p class="alt-version">{{ __('site.body_in_french') }}</p>@endif
 {{-- Bodies are sanitised with Purifier when saved (INV-04), so they are printed as HTML here. --}}
@@ -66,7 +66,7 @@
 @if ($prev || $next)
 <nav class="entry-pagination e-pagi entry-sec mobile-hide" aria-label="{{ __('site.prev_next') }}"><div class="inner">
 @foreach ([['left', $prev, 'prev', 'angle-l'], ['right', $next, 'next', 'angle-r']] as [$side, $p, $rel, $icon])
-<div class="nav-el nav-{{ $side }}"{!! $p ? '' : ' aria-hidden="true"' !!}>@if ($p)<a href="{{ $p->url($lang) }}" rel="{{ $rel }}"><span class="nav-label is-meta">@if ($rel === 'prev')<svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-{{ $icon }}"/></svg>@endif<span>{{ __('site.'.$rel) }}</span>@if ($rel === 'next')<svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-{{ $icon }}"/></svg>@endif</span><span class="nav-inner">@include('site.partials.img', ['media' => $p->cover, 'alt' => __('site.illustration', ['title' => $p->translation($lang)->title]), 'title' => $p->translation($lang)->title, 'class' => 'e-pagi-img', 'sizes' => '(min-width:1024px) 300px, 50vw'])<span class="e-pagi-title">{{ $p->translation($lang)->title }}</span></span></a>@endif</div>
+<div class="nav-el nav-{{ $side }}"{!! $p ? '' : ' aria-hidden="true"' !!}>@if ($p)<a href="{{ $p->url($lang) }}" rel="{{ $rel }}"><span class="nav-label is-meta">@if ($rel === 'prev')<svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-{{ $icon }}"/></svg>@endif<span>{{ __('site.'.$rel) }}</span>@if ($rel === 'next')<svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-{{ $icon }}"/></svg>@endif</span><span class="nav-inner">@include('site.partials.img', ['media' => $p->cover, 'alt' => __('site.illustration', ['title' => $p->translation($lang)->title]), 'title' => $p->translation($lang)->title, 'class' => 'e-pagi-img', 'sizes' => \App\Support\ImageSizes::PAGER])<span class="e-pagi-title">{{ $p->translation($lang)->title }}</span></span></a>@endif</div>
 @endforeach
 </div></nav>
 @endif
@@ -79,9 +79,9 @@
 @foreach ($mustRead as $p)
 @php($pt = $p->translation($lang))
 @if ($loop->first)
-<article class="asd-top"><a class="thumb thumb-land" href="{{ $p->url($lang) }}" tabindex="-1" aria-hidden="true">@include('site.partials.img', ['media' => $p->cover, 'alt' => __('site.illustration', ['title' => $pt->title]), 'title' => $pt->title, 'sizes' => '(min-width:1024px) 300px, 100vw'])</a><h3 class="card-title "><a href="{{ $p->url($lang) }}">{{ $pt->title }}</a></h3>@include('site.partials.meta', ['post' => $p])</article>
+<article class="asd-top"><a class="thumb thumb-land" href="{{ $p->url($lang) }}" tabindex="-1" aria-hidden="true">@include('site.partials.img', ['media' => $p->cover, 'alt' => __('site.illustration', ['title' => $pt->title]), 'title' => $pt->title, 'sizes' => \App\Support\ImageSizes::ASIDE_TOP])</a><h3 class="card-title "><a href="{{ $p->url($lang) }}">{{ $pt->title }}</a></h3>@include('site.partials.meta', ['post' => $p])</article>
 @else
-<article class="asd-item"><a class="asd-thumb" href="{{ $p->url($lang) }}" tabindex="-1" aria-hidden="true">@include('site.partials.img', ['media' => $p->cover, 'alt' => __('site.illustration', ['title' => $pt->title]), 'title' => $pt->title, 'sizes' => '120px'])</a><h3 class="asd-title"><a href="{{ $p->url($lang) }}">{{ $pt->title }}</a></h3></article>
+<article class="asd-item"><a class="asd-thumb" href="{{ $p->url($lang) }}" tabindex="-1" aria-hidden="true">@include('site.partials.img', ['media' => $p->cover, 'alt' => __('site.illustration', ['title' => $pt->title]), 'title' => $pt->title, 'sizes' => \App\Support\ImageSizes::ASIDE_ITEM])</a><h3 class="asd-title"><a href="{{ $p->url($lang) }}">{{ $pt->title }}</a></h3></article>
 @endif
 @endforeach
 </section>

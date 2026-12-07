@@ -1,6 +1,11 @@
 {{-- Home page, blocks of build_site.py build_home() in the same order. --}}
 @extends('site.layout', ['bodyClass' => 'page-home'])
 @php($lang = app()->getLocale())
+@php($heroCover = ($slides->first()['image'] ?? null))
+@if ($heroCover?->srcset())
+{{-- The LCP image (first slide): requested with the head, with the same candidates and slot as the <img>. --}}
+@push('preload')<link rel="preload" as="image" imagesrcset="{{ $heroCover->srcset() }}" imagesizes="{{ \App\Support\ImageSizes::HERO }}" fetchpriority="high">@endpush
+@endif
 @push('jsonld')
 <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => [['@type' => 'ListItem', 'position' => 1, 'name' => 'Africa Global Press']]], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
 @endpush
@@ -12,7 +17,7 @@
 <section class="hero container-page" aria-roledescription="carousel" aria-label="{{ __('proto.hero_label') }}" data-hero><div class="hero-viewport" aria-live="off">
 @foreach ($slides as $i => $s)
 <div class="hero-slide{{ $i === 0 ? ' is-active' : '' }}" role="group" aria-roledescription="slide" aria-label="{{ __('proto.slide') }} {{ $i + 1 }} / {{ $slides->count() }}" data-slide>
-@include('site.partials.img', ['media' => $s['image'], 'alt' => $s['alt'], 'title' => $s['title'], 'class' => 'hero-img', 'sizes' => '(min-width:1280px) 1240px, 100vw', 'eager' => $i === 0, 'low' => $i > 0])<span class="hero-ov" aria-hidden="true"></span><div class="hero-body"><h2 class="hero-title">{{ $s['title'] }}</h2><p class="hero-text">{{ $s['text'] }}</p>@if ($s['by'])<p class="hero-by">{{ __('proto.by') }} <b>{{ $s['by'] }}</b></p>@endif<a class="btn btn-outline-w" href="{{ $s['url'] }}">{{ $s['cta'] }}@if ($s['article'])<span class="sr-only"> : {{ $s['title'] }}</span>@endif</a></div>
+@include('site.partials.img', ['media' => $s['image'], 'alt' => $s['alt'], 'title' => $s['title'], 'class' => 'hero-img', 'sizes' => \App\Support\ImageSizes::HERO, 'eager' => $i === 0, 'low' => $i > 0])<span class="hero-ov" aria-hidden="true"></span><div class="hero-body"><h2 class="hero-title">{{ $s['title'] }}</h2><p class="hero-text">{{ $s['text'] }}</p>@if ($s['by'])<p class="hero-by">{{ __('proto.by') }} <b>{{ $s['by'] }}</b></p>@endif<a class="btn btn-outline-w" href="{{ $s['url'] }}">{{ $s['cta'] }}@if ($s['article'])<span class="sr-only"> : {{ $s['title'] }}</span>@endif</a></div>
 </div>
 @endforeach
 </div><button type="button" class="hero-nav hero-prev" data-prev aria-label="{{ __('proto.slide_prev') }}"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-angle-l"/></svg></button><button type="button" class="hero-nav hero-next" data-next aria-label="{{ __('proto.slide_next') }}"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-angle-r"/></svg></button><div class="hero-ctl"><div class="hero-dots">@foreach ($slides as $i => $s)<button type="button" class="hero-dot" data-dot="{{ $i }}" aria-label="{{ __('proto.slide_go') }} {{ $i + 1 }}"{!! $i === 0 ? ' aria-current="true"' : '' !!}></button>@endforeach</div><button type="button" class="hero-pause" data-pause aria-pressed="false" aria-label="{{ __('proto.slide_pause') }}" data-l-pause="{{ __('proto.slide_pause') }}" data-l-play="{{ __('proto.slide_play') }}"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-pause"/></svg></button></div></section>

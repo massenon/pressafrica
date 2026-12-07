@@ -22,19 +22,42 @@ class PageCache
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $this->cacheable($request)) {
-            return $next($request);
+        // X-Page-Cache says what happened on every public page: hit, miss, off (PAGE_CACHE=false), bypass (staff, flash
+        // message, validation errors, non-GET) or error (the store is not writable). A page without the header means this
+        // middleware did not run at all, which is how an old deploy or a stale config cache shows up in production.
+        if (($why = $this->bypassReason($request)) !== null) {
+            return $this->tag($next($request), $why);
         }
         $key = $this->key($request);
-        if (is_string($html = Cache::store('pages')->get($key))) {
-            return response($this->personalise($html), 200, ['Content-Type' => 'text/html; charset=UTF-8', 'X-Page-Cache' => 'hit']);
+        try {
+            $html = Cache::store('pages')->get($key);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->tag($next($request), 'error');
+        }
+        if (is_string($html)) {
+            return $this->tag(response($this->personalise($html), 200, ['Content-Type' => 'text/html; charset=UTF-8']), 'hit');
         }
 
         $response = $next($request);
+        $state = 'bypass';   // errors, redirects and non-HTML answers are never stored
         if ($response->getStatusCode() === 200 && str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
-            Cache::store('pages')->put($key, str_replace(csrf_token(), self::CSRF, (string) $response->getContent()), self::TTL);
-            $response->headers->set('X-Page-Cache', 'miss');
+            try {
+                Cache::store('pages')->put($key, str_replace(csrf_token(), self::CSRF, (string) $response->getContent()), self::TTL);
+                $state = 'miss';
+            } catch (\Throwable $e) {
+                report($e);
+                $state = 'error';
+            }
         }
+
+        return $this->tag($response, $state);
+    }
+
+    private function tag(Response $response, string $state): Response
+    {
+        $response->headers->set('X-Page-Cache', $state);
 
         return $response;
     }
@@ -79,10 +102,16 @@ class PageCache
         return 'page:'.Cache::store('pages')->get('version', 0).':'.sha1($request->getPathInfo().'?'.http_build_query($keep));
     }
 
-    private function cacheable(Request $request): bool
+    /** Null when the page may be stored and served from the cache, else the X-Page-Cache value to report. */
+    private function bypassReason(Request $request): ?string
     {
-        return $request->isMethod('GET') && config('cache.pages_enabled') && $request->user() === null
-            && empty($request->session()->get('_flash.old')) && ! $request->session()->has('errors');
+        if (! config('cache.pages_enabled')) {
+            return 'off';
+        }
+        $personal = ! $request->isMethod('GET') || $request->user() !== null
+            || ! empty($request->session()->get('_flash.old')) || $request->session()->has('errors');
+
+        return $personal ? 'bypass' : null;
     }
 
     private function personalise(string $html): string

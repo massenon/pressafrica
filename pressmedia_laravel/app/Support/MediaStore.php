@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 /**
  * Stores uploads under random names (never the client's file name) on the public disk.
  * JPEG and PNG are re-encoded to WebP and capped in width (EX-24, "Auto WebP"); re-encoding also drops EXIF
- * (GPS position of the photographer). GIF is kept as is so animations survive; PDFs are stored untouched.
+ * (GPS position of the photographer). Each WebP also gets smaller siblings for srcset (ImageVariants). GIF is kept as is so animations survive; PDFs are stored untouched.
  */
 class MediaStore
 {
@@ -17,7 +17,7 @@ class MediaStore
 
     private const MAX_WIDTH = 2400;
 
-    private const WEBP_QUALITY = 82;
+    private const WEBP_QUALITY = 80;
 
     /** @return array{path: string, mime: string, size: int, width: ?int, height: ?int} */
     public static function store(UploadedFile $file): array
@@ -40,6 +40,12 @@ class MediaStore
 
             $path = $dir.'/'.Str::random(32).'.webp';
             Storage::disk(self::DISK)->put($path, $bytes);
+            // Smaller widths for srcset: cards must not download the full photo (Lighthouse "Improve image delivery").
+            $master = @imagecreatefromstring($bytes);
+            if ($master) {
+                ImageVariants::generateFromImage($master, $path);
+                imagedestroy($master);
+            }
 
             return ['path' => $path, 'mime' => 'image/webp', 'size' => strlen($bytes), 'width' => $w, 'height' => $h];
         }
@@ -58,5 +64,6 @@ class MediaStore
     public static function delete(string $path): void
     {
         Storage::disk(self::DISK)->delete($path);
+        ImageVariants::delete($path);
     }
 }

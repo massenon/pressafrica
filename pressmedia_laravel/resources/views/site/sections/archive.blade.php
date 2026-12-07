@@ -11,14 +11,14 @@
 @php($rest = $side ? $posts->slice(2)->values() : collect())
 @php($pages = $rest->chunk(6)->values())
 @php($ft = $feat->translation())
-<div class="feat-grid"><article class="feat reveal">@include('site.partials.thumb', ['p' => $feat, 'cls' => 'thumb-feat', 'sizes' => '(min-width:1024px) 560px, 100vw', 'eager' => true])<div class="feat-body"><h2 class="feat-title"><a href="{{ $feat->url($lang) }}">{{ $ft->title }}</a></h2><p class="excerpt">{{ $ft->excerpt }}</p>@include('site.partials.meta-date', ['post' => $feat])</div></article>
+<div class="feat-grid"><article class="feat reveal">@include('site.partials.thumb', ['p' => $feat, 'cls' => 'thumb-feat', 'sizes' => \App\Support\ImageSizes::ARCHIVE_FEAT, 'eager' => true])<div class="feat-body"><h2 class="feat-title"><a href="{{ $feat->url($lang) }}">{{ $ft->title }}</a></h2><p class="excerpt">{{ $ft->excerpt }}</p>@include('site.partials.meta-date', ['post' => $feat])</div></article>
 @if ($side)
 @php($st = $side->translation())
-<article class="feat-side reveal"><time datetime="{{ $side->published_at->toDateString() }}">{{ \App\Support\Seo::date($side->published_at) }}</time><h2 class="feat-side-title"><a href="{{ $side->url($lang) }}">{{ $st->title }}</a></h2>@include('site.partials.thumb', ['p' => $side, 'cls' => 'thumb-land', 'sizes' => '(min-width:1024px) 340px, 100vw'])</article>
+<article class="feat-side reveal"><time datetime="{{ $side->published_at->toDateString() }}">{{ \App\Support\Seo::date($side->published_at) }}</time><h2 class="feat-side-title"><a href="{{ $side->url($lang) }}">{{ $st->title }}</a></h2>@include('site.partials.thumb', ['p' => $side, 'cls' => 'thumb-land', 'sizes' => \App\Support\ImageSizes::ARCHIVE_SIDE])</article>
 @endif
 </div>@include('site.partials.wave')<div class="list-grid"><section aria-labelledby="lp-t"><h2 class="sr-only" id="lp-t">{{ __('site.latest_pubs') }}</h2><div data-paged>
 @forelse ($pages as $n => $page)
-<div class="list-page" data-page="{{ $n }}">@foreach ($page as $p)@php($pt = $p->translation())<article class="row-item reveal">@include('site.partials.thumb', ['cls' => 'thumb-row', 'sizes' => '(min-width:768px) 220px, 40vw'])<div><time datetime="{{ $p->published_at->toDateString() }}">{{ \App\Support\Seo::date($p->published_at) }}</time><h3 class="row-title"><a href="{{ $p->url($lang) }}">{{ $pt->title }}</a></h3><p class="excerpt">{{ $pt->excerpt }}</p>@include('site.partials.chips', ['post' => $p])</div></article>@endforeach</div>
+<div class="list-page" data-page="{{ $n }}">@foreach ($page as $p)@php($pt = $p->translation())<article class="row-item reveal">@include('site.partials.thumb', ['cls' => 'thumb-row', 'sizes' => \App\Support\ImageSizes::ARCHIVE_ROW])<div><time datetime="{{ $p->published_at->toDateString() }}">{{ \App\Support\Seo::date($p->published_at) }}</time><h3 class="row-title"><a href="{{ $p->url($lang) }}">{{ $pt->title }}</a></h3><p class="excerpt">{{ $pt->excerpt }}</p>@include('site.partials.chips', ['post' => $p])</div></article>@endforeach</div>
 @empty
 <div class="list-page" data-page="0"></div>
 @endforelse

@@ -36,6 +36,30 @@ class SyncSiteAssets extends Command
         }
     }
 
+    /**
+     * The prototype ships the logo at 420 and 607 px; it is shown at 150 px (desktop), 96 px and 68 px (Chrome-measured), so
+     * 160/220/300 px copies are cut from the biggest one (Chrome::logoFixes() puts them in the srcset once they exist).
+     */
+    private function logoVariants(string $dir): void
+    {
+        $master = "$dir/logo-860.webp";
+        if (! is_file($master) || ! function_exists('imagewebp') || ! ($src = @imagecreatefromwebp($master))) {
+            $this->warn('Logo variants skipped (logo-860.webp or GD WebP missing).');
+
+            return;
+        }
+        foreach ([160, 220, 300] as $w) {
+            $img = imagescale($src, $w, -1, IMG_BICUBIC);
+            imagepalettetotruecolor($img);
+            imagealphablending($img, false);
+            imagesavealpha($img, true);
+            imagewebp($img, "$dir/logo-$w.webp", 80);
+            imagedestroy($img);
+        }
+        imagedestroy($src);
+        $this->line('logo variants written (160/220/300 px)');
+    }
+
     public function handle(): int
     {
         $src = rtrim($this->option('source') ?: base_path('../prototype_html'), '/');
@@ -67,6 +91,7 @@ class SyncSiteAssets extends Command
         }
         // The web manifest and service worker are routes (built from Settings > PWA), not copies of the prototype's.
         File::delete([public_path('manifest.webmanifest'), public_path('sw.js')]);
+        $this->logoVariants("$dest/img/site");
         $this->minify(["$dest/js/app.js", "$dest/js/vendor/turbo.min.js"]);
         $this->info('Assets copied to public/assets.');
 

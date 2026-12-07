@@ -79,4 +79,17 @@ class SeoFilesTest extends TestCase
         Settings::save(['rssFeed' => false]);
         $this->get('/en/feed.xml')->assertNotFound();
     }
+
+    public function test_technical_files_start_no_session_and_set_no_cookie(): void
+    {
+        Settings::save(['pwa' => true]);
+        foreach (['robots.txt', 'llms.txt', 'sitemap.xml', 'news-sitemap.xml', 'manifest.webmanifest', 'sw.js'] as $file) {
+            $response = $this->get("/$file");
+            $response->assertOk();
+            $this->assertSame([], $response->headers->getCookies(), "$file must not set a cookie");
+            $this->assertStringContainsString('public', (string) $response->headers->get('Cache-Control'), "$file must be publicly cacheable");
+            $this->assertFalse(app('session.store')->isStarted(), "$file must not start a session");
+        }
+        $this->get('/robots.txt')->assertHeader('Cache-Control', 'max-age=3600, public');
+    }
 }
