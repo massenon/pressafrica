@@ -16,3 +16,7 @@
    contrast. Items now slide at full opacity inside the clipped list; hidden ones are visibility:hidden. */
 .ticker-item,.js .ticker-item:first-child:not(.is-active){opacity:1;visibility:hidden;transform:translateY(100%);transition:transform .45s var(--ease),visibility 0s .45s}
 .ticker-item:first-child,.ticker-item.is-active{opacity:1;visibility:visible;transform:none;transition:transform .45s var(--ease)}
+
+/* Search results are written by the page script after load, which pushed the footer down (CLS 0.14 on desktop). While the list
+   is still empty the footer is not painted, so its move is not a layout shift; without JS the footer stays visible. */
+.js body:has(.search-page .sr-list:empty) .site-footer{visibility:hidden}

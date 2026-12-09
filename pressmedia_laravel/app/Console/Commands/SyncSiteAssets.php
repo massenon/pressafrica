@@ -49,7 +49,9 @@ class SyncSiteAssets extends Command
             return;
         }
         foreach ([160, 220, 300] as $w) {
-            $img = imagescale($src, $w, -1, IMG_BICUBIC);
+            // Explicit rounded height: imagescale(-1) truncates (220 px -> 148 instead of 149) and Lighthouse then flags the
+            // copy against the width/height attributes (607x411) as a wrong aspect ratio.
+            $img = imagescale($src, $w, (int) round($w * imagesy($src) / imagesx($src)), IMG_BICUBIC);
             imagepalettetotruecolor($img);
             imagealphablending($img, false);
             imagesavealpha($img, true);
