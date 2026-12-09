@@ -35,6 +35,11 @@ return [
     // Public page cache (App\Http\Middleware\PageCache). Off in tests unless a test turns it on.
     'pages_enabled' => env('PAGE_CACHE', true),
 
+    // Per page type inline stylesheet (App\Support\CriticalCss, scripts/build-critical-css.mjs). Off by default: measured with
+    // Lighthouse mobile it moves the first paint earlier but the same style/layout work then lands after it (TBT up), and
+    // the inline CSS adds about one round trip of HTML. See docs/IMAGES-ET-CACHE.md before turning it on.
+    'critical_css' => env('CRITICAL_CSS', false),
+
     'stores' => [
 
         'pages' => [

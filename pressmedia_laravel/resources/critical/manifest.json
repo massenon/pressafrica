@@ -1,0 +1,19 @@
+{
+  "source": "d91b82d88a71c937dd67f9716cb06075",
+  "built": "2026-12-09",
+  "types": {
+    "home": 42143,
+    "article": 43374,
+    "thematic": 38410,
+    "archive": 35553,
+    "landing-podcasts": 34427,
+    "landing-videos": 34704,
+    "landing-magazine": 34419,
+    "landing-directory": 34870,
+    "landing-soon": 38888,
+    "about": 33258,
+    "contact": 30946,
+    "search": 31854,
+    "legal": 30997
+  }
+}

@@ -51,9 +51,29 @@
 <link rel="preload" href="/assets/fonts/Alegreya-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/EncodeSans-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 @stack('preload')
-<link rel="stylesheet" href="{{ \App\Support\Assets::v('/assets/css/app.min.css') }}">
+{{-- Page type stylesheet (scripts/build-critical-css.mjs), inlined; none for a type without file, a stale manifest or a page
+     showing a message: those keep the blocking full stylesheet. --}}
+@php($fullCss = \App\Support\Assets::v('/assets/css/app.min.css'))
+@php($critType = (($critical ?? true) === false || ($errors ?? null)?->any() || session()->hasOldInput() || session()->has('status')) ? null : \App\Support\CriticalCss::type($bodyClass ?? null, $mediaView ?? null))
+@php($crit = \App\Support\CriticalCss::for($critType))
+@if ($crit !== null)
+<style data-critical="{{ $critType }}" data-turbo-track="dynamic">{!! $crit !!}</style>
+@else
+<link rel="stylesheet" href="{{ $fullCss }}">
+@endif
 {{-- Small Laravel-only stylesheet inlined: one render-blocking request less (Lighthouse mobile). --}}
-<style>{!! file_get_contents(public_path('css/agp-comments.css')) !!}</style>
+<style id="agp-cm">{!! file_get_contents(public_path('css/agp-comments.css')) !!}</style>
+@if ($crit !== null)
+{{-- Full stylesheet: kept off the critical path. The page type sheet above already styles everything this page can show,
+     and parsing the 79 kB again plus restyling the whole document right after the first paint is a 600 ms long task on a
+     throttled phone (measured: TBT up). It is requested when the visitor first touches, types or scrolls (once the browser is
+     idle) or when Turbo starts a visit, and inserted before the comments sheet (same cascade order as the blocking
+     version). Until then Turbo swaps the page type sheets (data-turbo-track="dynamic"); once the full one is in, the
+     page type sheets are dropped. Turbo never removes a stylesheet, so it stays for every later visit. The script is identical
+     on every page, so Turbo does not run it twice. --}}
+<script>(function(d,w){var h=d.head,l,ok=0,E=["pointerdown","keydown","touchstart","scroll"];function rm(){d.querySelectorAll("style[data-critical]").forEach(function(s){s.remove()})}function go(){if(l)return;E.forEach(function(e){w.removeEventListener(e,idle,true)});d.removeEventListener("turbo:before-fetch-request",go);l=d.createElement("link");l.rel="stylesheet";l.href={!! json_encode($fullCss) !!};l.onload=function(){ok=1;rm()};h.insertBefore(l,d.getElementById("agp-cm"))}function idle(){(w.requestIdleCallback||w.setTimeout)(go,{timeout:1500})}E.forEach(function(e){w.addEventListener(e,idle,{capture:true,passive:true})});d.addEventListener("turbo:before-fetch-request",go);new MutationObserver(function(){if(ok)rm()}).observe(h,{childList:true})})(document,window)</script>
+<noscript><link rel="stylesheet" href="{{ $fullCss }}"></noscript>
+@endif
 {{-- Light by default; the visitor's saved choice wins; the OS preference is never read (INV-07). --}}
 <script>(function(d){try{var t=localStorage.getItem("agp-theme");d.setAttribute("data-theme",t==="dark"?"dark":"light")}catch(e){d.setAttribute("data-theme","light")}d.classList.add("js")})(document.documentElement)</script>
 <script src="{{ \App\Support\Assets::v('/assets/js/vendor/turbo.min.js') }}" defer></script>

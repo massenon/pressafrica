@@ -30,6 +30,48 @@ progression de lecture. Les lectures sont maintenant groupées avant les écritu
 navigateur (`onIdle`) et la barre de lecture est calculée au premier `requestAnimationFrame`.
 `public/assets/js/app.js` est généré : `php artisan site:assets` recopie et minifie le prototype.
 
+## CSS critique par type de page (désactivé par défaut)
+
+`resources/critical/<type>.css` (accueil, article, rubrique thématique, archive, 5 pages média, à propos, contact, recherche,
+pages légales) contient seulement les règles de `app.min.css` que le type de page peut utiliser (31 à 43 Ko au lieu de 79 Ko).
+`App\Support\CriticalCss` choisit le fichier d'après la classe du `<body>` et `site/layout.blade.php` l'insère en ligne ;
+la feuille complète n'est alors demandée qu'au premier toucher, clavier ou défilement (navigateur au repos) ou au début d'une
+visite Turbo, puis insérée avant la feuille des commentaires (même ordre de cascade). Turbo remplace la feuille du type de page
+(`data-turbo-track="dynamic"`) et retire ses copies une fois la feuille complète en place. Repli automatique sur la feuille
+bloquante : type sans fichier, manifeste (`resources/critical/manifest.json`, empreinte de `app.min.css`) qui ne correspond
+plus au CSS copié par `site:assets`, page affichée avec un message (erreurs, ancienne saisie, `status`) ou page d'information.
+
+**Activation** : `CRITICAL_CSS=true`. **Régénération** (site local qui répond, Chrome et `puppeteer-core`, hors dépôt) :
+`TOOLS_DIR=<dossier avec node_modules/puppeteer-core> node scripts/build-critical-css.mjs http://127.0.0.1:8000` après chaque
+`php artisan site:assets` qui change `app.min.css`. Le script visite les pages types en 390, 768 et 1350 px et vérifie que
+chaque page annonce son type.
+
+**Pourquoi c'est éteint** (Lighthouse 13 mobile, `php -S` + proxy gzip, médianes de 5 passes, machine chargée donc bruitée) :
+
+| Page | Bloquant (actuel) | Inline + feuille complète différée |
+|---|---|---|
+| Accueil | 75-80 (FCP 1,46 s, TBT 0,75-1,1 s) | 72-78 (FCP 1,15 s, TBT 0,86-1,6 s) |
+| Article | 88-90 (FCP 1,3 s, TBT 0,4 s) | 71-74 (FCP 1,4-1,6 s, TBT 1,2-1,4 s) |
+| Contact | 87-89 (FCP 1,07-1,15 s) | 79-88 (FCP 1,13-1,26 s) |
+
+1. Le LCP ne bouge pas (image de la une ou texte, pas la feuille de style).
+2. Le TBT augmente : avec la feuille bloquante, la première mise en page (style et mise en page lourds sur un DOM de 180 Ko)
+   a lieu avant la première peinture, donc hors TBT ; en ligne, la première peinture arrive plus tôt et le même travail tombe
+   après elle. Charger la feuille complète au repos après le chargement ajoute en plus une tâche de 600 ms (re-style de tout
+   le document).
+3. Le HTML grossit de 7 à 10 Ko gzip (une aller-retour de plus avec la fenêtre TCP initiale), ce qui annule le gain d'une
+   requête bloquante en moins (16 Ko gzip).
+4. Peindre plus tôt expose le changement de police (mesuré, polices comptées à chaque image) : l'en-tête mesure 227 px à la
+   première peinture, avant Alegreya et Encode Sans, puis 207 px quand elles arrivent (CLS 0,02 à 0,08 en 390 px, 0 avec la
+   feuille bloquante qui retarde la peinture jusqu'aux polices préchargées). Une version activée demanderait des polices de
+   repli aux métriques ajustées (`size-adjust`, `ascent-override`).
+5. Un essai `content-visibility:auto` sur les sections sous la ligne de flottaison n'a pas baissé le TBT de façon mesurable
+   et a fait passer l'accessibilité de 100 à 97 : abandonné.
+
+Vérifié, activé : navigations Turbo (accueil, rubrique, article, contact, média, retour) sans erreur JavaScript, une seule
+feuille complète, aucune feuille critique résiduelle, `scrollWidth <= clientWidth` en 390 et 1350 px ; couverture des règles
+(styles calculés et boîtes avant/après ajout de la feuille complète) identique hors animation du bandeau d'actualité.
+
 ## Fichiers techniques : robots.txt, sitemaps, llms.txt, manifest, sw.js
 
 Ces routes passent hors du groupe « session » (`withoutMiddleware` dans `routes/web.php`) : ni session, ni cookie, ni CSRF.
