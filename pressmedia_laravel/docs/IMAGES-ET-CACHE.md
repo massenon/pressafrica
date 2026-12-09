@@ -72,6 +72,33 @@ Vérifié, activé : navigations Turbo (accueil, rubrique, article, contact, mé
 feuille complète, aucune feuille critique résiduelle, `scrollWidth <= clientWidth` en 390 et 1350 px ; couverture des règles
 (styles calculés et boîtes avant/après ajout de la feuille complète) identique hors animation du bandeau d'actualité.
 
+## Poids du DOM : contenu masqué en `<template>` (TBT mobile)
+
+Le DOM des pages publiques allait de 780 à 1 330 éléments dont 300 à 540 jamais visibles à l'ouverture : pages 2 à 4 du
+bloc « Actualité économique » de l'accueil, cellules « Afficher plus » des rubriques thématiques, pages 2 et suivantes des
+archives, et quatre boîtes de dialogue (menu mobile, recherche, newsletter, connexion) présentes sur chaque page.
+Ces contenus restent dans le HTML, mais dans un `<template>` : le navigateur ne construit pas leurs éléments.
+
+| Contenu | Balisage | Activé par (`prototype_html/assets/js/app.js`) |
+|---|---|---|
+| Accueil, pages économie 2 à 4 | `<template data-econ-page="n">` | `fill()` au clic sur « Suivant » |
+| Rubrique thématique, cellules 10 et suivantes | `<template data-more-batch>` par lot de 9 | « Afficher plus » insère un lot |
+| Archive, pages 2 et suivantes | `<template data-page="n">` | `fill()` au clic sur la pagination |
+| Menu mobile, recherche, newsletter, connexion | `<template data-dialog>` (`Chrome::lazyDialogs`) | `unpackDialogs()` au premier `data-open` : le contenu est remis au même endroit, `bindOffcanvas()` et `bindLogin()` rattachent les gestionnaires |
+
+Le bandeau cookies reste un vrai élément (il s'ouvre seul à la première visite). Les articles des pages masquées restent
+accessibles par `?page=N`, les sitemaps et les autres blocs, mais plus comme liens du DOM de la page.
+
+Mesure (Chrome, 390 px, éléments du DOM) : accueil 1 326 à 927, article 801 à 644, rubrique thématique (politique) 781 à 577,
+archive (presse en ligne) 1 202 à 476. Le poids du HTML ne change pas (le contenu des `<template>` est dans la page) : seul
+le DOM construit diminue. Lighthouse mobile (3 passes entrelacées A/B, machine très bruitée) : l'article gagne en
+général 5 à 20 points, l'accueil et la rubrique varient de -10 à +20 d'une passe à l'autre, sans différence tenable. Raison :
+un sous-arbre `display:none` ne coûte presque rien en style et en mise en page (le nombre d'objets de mise en page est le
+même avant et après) ; les deux longues tâches restantes (première mise en page, puis nouvelle mise en page à l'arrivée des
+polices) portent sur le contenu réellement affiché. Captures 390/768/1350 px après défilement complet : identiques au pixel
+près (hors carrousel de l'accueil). Pas de changement de CSS : `app.min.css`, le manifeste et `CRITICAL_CSS` ne sont pas
+concernés. Après modification de `app.js` : `php artisan site:assets`.
+
 ## Fichiers techniques : robots.txt, sitemaps, llms.txt, manifest, sw.js
 
 Ces routes passent hors du groupe « session » (`withoutMiddleware` dans `routes/web.php`) : ni session, ni cookie, ni CSRF.

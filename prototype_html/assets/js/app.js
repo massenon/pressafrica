@@ -113,6 +113,7 @@
     var k = t.getAttribute('data-open');
     if (k === 'cookies') { showCookie(true); return; }
     if (k === 'topics') { var pop = topicsPopup(); if (pop) { e.preventDefault(); openDialog(pop, t); } return; }
+    unpackDialogs();
     var target = $(DIALOGS[k]);
     if (target) { e.preventDefault(); openDialog(target, t); }
   });
@@ -131,7 +132,15 @@
   });
   // search overlay -> navigate on submit is native (GET form)
   // offcanvas links close the panel on same-page anchors
-  $$('#offcanvas a').forEach(function (a) { on(a, 'click', function () { closeDialog($('#offcanvas'), true); }); });
+  function bindOffcanvas() { $$('#offcanvas a').forEach(function (a) { on(a, 'click', function () { closeDialog($('#offcanvas'), true); }); }); }
+  bindOffcanvas();
+  /* The Laravel pages keep the menu panel and the three modals (search, newsletter, login) in <template data-dialog> so that
+     ~160 hidden elements are not parsed on every page; they are put in place, in the same spot, the first time one is opened. */
+  function unpackDialogs() {
+    var list = $$('template[data-dialog]'); if (!list.length) return;
+    list.forEach(function (t) { t.parentNode.replaceChild(t.content, t); });
+    bindOffcanvas(); bindLogin();
+  }
 
   /* ---------- mega menus ---------- */
   var megaItems = $$('[data-mega]');
@@ -218,12 +227,23 @@
     onIdle(function () { started = true; play(); });
   })();
 
+  /* A <template data-econ-page> or <template data-page> holds a page that is not shown yet (the Laravel pages keep the DOM small):
+     it becomes the real element the first time that page is needed. A plain element is returned unchanged. */
+  function fill(el, cls) {
+    if (!el || el.tagName !== 'TEMPLATE') return el;
+    var x = d.createElement('div'); x.className = cls;
+    ['data-econ-page', 'data-page'].forEach(function (a) { if (el.hasAttribute(a)) x.setAttribute(a, el.getAttribute(a)); });
+    x.appendChild(el.content); el.parentNode.replaceChild(x, el);
+    return x;
+  }
+
   /* ---------- home: economic news pager ---------- */
   (function () {
     var root = $('[data-econ]'); if (!root) return;
     var pages = $$('[data-econ-page]', root), n = 0, prev = $('[data-econ-prev]', root), next = $('[data-econ-next]', root);
     function show(k) {
       n = Math.max(0, Math.min(pages.length - 1, k));
+      pages[n] = fill(pages[n], 'econ-page');
       pages.forEach(function (p, j) { p.hidden = j !== n; });
       prev.disabled = n === 0; next.disabled = n === pages.length - 1;
       $$('.reveal', pages[n]).forEach(function (r) { r.classList.remove('is-pending'); });
@@ -236,9 +256,10 @@
   /* ---------- archive pagination (DOM) ---------- */
   (function () {
     var host = $('[data-paged]'); if (!host) return;
-    var panels = $$('.list-page', host), btns = $$('[data-goto]'), nextBtn = $('[data-next-page]'), cur = 0;
+    var panels = $$('.list-page,template[data-page]', host), btns = $$('[data-goto]'), nextBtn = $('[data-next-page]'), cur = 0;
     function show(k, scroll) {
       cur = Math.max(0, Math.min(panels.length - 1, k));
+      panels[cur] = fill(panels[cur], 'list-page');
       panels.forEach(function (p, j) { p.hidden = j !== cur; $$('.reveal', p).forEach(function (r) { r.classList.remove('is-pending'); }); });
       btns.forEach(function (b, j) { if (j === cur) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       if (nextBtn) nextBtn.disabled = cur === panels.length - 1;
@@ -254,6 +275,14 @@
     var btn = $('[data-loadmore]'); if (!btn) return;
     var end = $('[data-end]');
     on(btn, 'click', function () {
+      var tpl = $('template[data-more-batch]');
+      if (tpl) {
+        var first = tpl.content.firstElementChild;
+        tpl.parentNode.insertBefore(tpl.content, tpl); tpl.parentNode.removeChild(tpl);
+        if (first) { var a0 = $('a', first); if (a0) a0.focus({ preventScroll: false }); }
+        if (!$('template[data-more-batch]') && !$$('[data-more]').length) { btn.hidden = true; if (end) end.hidden = false; }
+        return;
+      }
       var more = $$('[data-more]'), batch = more.slice(0, 9);
       batch.forEach(function (c, k) { c.hidden = false; c.removeAttribute('data-more'); $$('.reveal', c).forEach(function (r) { r.classList.remove('is-pending'); }); });
       if (batch[0]) { var a = $('a', batch[0]); if (a) a.focus({ preventScroll: false }); }
@@ -459,7 +488,7 @@
       f.reset(); ok.hidden = false;
     });
   });
-  $$('[data-login]').forEach(function (f) {
+  function bindLogin() { $$('[data-login]').forEach(function (f) {
     on(f, 'submit', function (e) {
       e.preventDefault();
       var u = f.elements.log.value.trim(), p = f.elements.pwd.value;
@@ -467,7 +496,8 @@
       if (!u || !p) { err.hidden = false; note.hidden = true; return; }
       err.hidden = true; note.hidden = false; f.elements.pwd.value = '';
     });
-  });
+  }); }
+  bindLogin();
 
   /* ---------- cookie consent (blocks third-party scripts until accepted) ---------- */
   var banner = $('#cookie-banner'), CKEY = 'agp-consent';

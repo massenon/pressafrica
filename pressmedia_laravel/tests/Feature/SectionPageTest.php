@@ -54,7 +54,7 @@ class SectionPageTest extends TestCase
         $this->get('/fr/politique')->assertOk()
             ->assertSee('<h1 class="thematic-title">Actualités Politiques</h1>', false)
             ->assertSee('class="strip"', false)
-            ->assertSee('<div class="grid-cell" hidden data-more>', false)   // items 10-12 behind "show more"
+            ->assertSee('<template data-more-batch><div class="grid-cell">', false)   // items 10-12 behind "show more", not in the DOM until clicked
             ->assertSee('data-loadmore', false);
     }
 

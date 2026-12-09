@@ -44,7 +44,8 @@ class HomePageTest extends TestCase
             ->assertSee('class="ticker"', false)
             ->assertSeeInOrder(['data-slide', 'Titre 6', 'data-slide', __('proto.hero_intro_title', [], 'fr'), 'data-slide', 'Titre 5', 'data-slide', 'Titre 7'])
             ->assertSeeInOrder(['id="sec-latest"', 'Titre 1', 'Titre 2', 'Titre 3'])
-            ->assertSee('data-econ-page="1" hidden', false)                   // remaining economy posts on page 2
+            ->assertSee('<template data-econ-page="1">', false)               // remaining economy posts on page 2, kept out of the DOM until "next"
+            ->assertSee('<template data-dialog>', false)                       // menu panel and modals are built on first opening
             ->assertSeeInOrder(['id="sec-read"', 'Titre 16'])                // newest post not shown elsewhere
             ->assertSee('class="search-frame', false)->assertSee('class="tiles"', false);
     }

@@ -33,6 +33,41 @@ class Chrome
         ];
     }
 
+    /** Start of each dialog of the footer fragment: the menu panel and the search, newsletter and login modals. */
+    private const DIALOGS = ['<div class="offcanvas" id="offcanvas"', '<div class="modal modal-search" id="search-overlay"', '<div class="modal" id="newsletter-modal"', '<div class="modal" id="login-modal"'];
+
+    /** The cookie banner follows the dialogs and stays in the page: it opens by itself on a first visit. */
+    private const AFTER_DIALOGS = '<div class="cookie" id="cookie-banner"';
+
+    /**
+     * The four dialogs are hidden until a button opens them, yet they were ~160 elements on every page. They are wrapped in
+     * <template data-dialog>: the browser does not build them, and app.js (unpackDialogs) puts them back in the same place
+     * on the first opening, so the markup, ids and handlers are the prototype's own. Markup the prototype did not produce
+     * (a missing marker) is left untouched.
+     */
+    private static function lazyDialogs(string $html): string
+    {
+        $starts = [];
+        foreach (self::DIALOGS as $marker) {
+            if (($at = strpos($html, $marker)) === false) {
+                return $html;
+            }
+            $starts[] = $at;
+        }
+        $end = strpos($html, self::AFTER_DIALOGS);
+        if ($end === false || $end < max($starts)) {
+            return $html;
+        }
+        sort($starts);
+        $starts[] = $end;
+        $out = substr($html, 0, $starts[0]);
+        for ($i = 0; $i < count($starts) - 1; $i++) {
+            $out .= '<template data-dialog>'.rtrim(substr($html, $starts[$i], $starts[$i + 1] - $starts[$i])).'</template>';
+        }
+
+        return $out.substr($html, $end);
+    }
+
     public static function render(string $part, string $lang, array $alternates = [], array $extra = []): string
     {
         $file = resource_path("chrome/$part".($part === 'sprite' ? '' : "-$lang").'.html');
@@ -47,7 +82,12 @@ class Chrome
             ];
         }
 
-        return strtr(file_get_contents($file), $fixes + [
+        $html = file_get_contents($file);
+        if ($part === 'footer') {
+            $html = self::lazyDialogs($html);
+        }
+
+        return strtr($html, $fixes + [
             '%%ALT_FR%%' => e($alternates['fr'] ?? url('fr')),
             '%%ALT_EN%%' => e($alternates['en'] ?? url('en')),
             '%%DATE%%' => e($date),
